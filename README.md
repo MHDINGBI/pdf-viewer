@@ -78,6 +78,7 @@ Et drop `samples/test.pdf` dans la zone d'upload. ~25s de traitement la premièr
 3. Une fois traité :
    - Onglet **Sommaire** : navigation par section (clic → scroll viewer)
    - Onglet **Galerie** : grille des figures du document (clic → preview HD)
+   - Onglet **Tables** : aperçu des tables extraites avec saut vers la page
    - **Recherche** : tape un mot dans la barre, matches surlignés en jaune dans le PDF
    - **Markers figures** : rectangles bleus cliquables sur chaque figure dans le viewer
    - Bouton **`.md`** dans la sidebar : télécharge l'export Markdown du document
@@ -92,6 +93,8 @@ Le doc actif est mémorisé dans `localStorage` — au prochain refresh, il est 
 | `Enter` / `Space` (focus section) | Activer la section |
 | `←` / `→` (overlay figure) | Figure précédente / suivante |
 | `Escape` (overlay figure) | Fermer |
+| `Cmd/Ctrl+F` | Focus recherche |
+| `Enter` / `Shift+Enter` (recherche) | Résultat suivant / précédent |
 
 ### Mobile
 
@@ -108,7 +111,7 @@ pdf-viewer/
     cache/<doc_id>/       ← source.pdf, result.json, result.md, figures/
   frontend/
     src/
-      components/         ← Outline, Viewer, Gallery, Figure, Loading, Search, Upload
+      components/         ← Outline, Viewer, Gallery, Figure, Tables, Loading, Search, Upload
       api.ts, types.ts, bbox.ts, outline.ts
     package.json
   samples/                ← PDFs de test (gros fichiers non commités)

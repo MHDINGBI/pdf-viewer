@@ -32,7 +32,7 @@
 | 1.3 | **Smoke test** | Pipeline run sur paper arxiv `2510.04871v1.pdf` | Fait (12 pages, 33 sections, 2 figures extraites) |
 | 1.4 | **Hierarchie outline** | Reconstruire la hierarchie depuis numerotation (`2.1.` enfant de `2.`) | Fait (TD-001 RESOLU) |
 | 1.5 | **Robustesse `/process`** | Limite 100 Mo, check `%PDF`, try/except Docling, nettoyage cache partiel | Fait (TD-004 et TD-005 RESOLUS) |
-| 1.6 | **Test sur PDFs varies** | 5 PDFs : papers EN 12p/26p, doc HSE 1p, CV FR, DMT FR | Fait (TD-007 ouvert : sur-detection SectionHeader Docling sur docs admin) |
+| 1.6 | **Test sur PDFs varies** | 5 PDFs : papers EN 12p/26p, doc HSE 1p, CV FR, DMT FR | Fait (TD-007 RESOLU 2026-05-19 via filtres outline) |
 
 Voir [`PHASE1_IMPLEMENT.md`](./PHASE1_IMPLEMENT.md) pour le detail.
 
@@ -71,12 +71,12 @@ Voir [`PHASE3_IMPLEMENT.md`](./PHASE3_IMPLEMENT.md) pour le detail.
 
 ---
 
-## Phase 4 — Polish + robustesse — EN COURS
+## Phase 4 — Polish + robustesse — TERMINEE (2026-05-20)
 
 | # | Epic | Taches | Statut |
 |---|---|---|---|
-| 4.1 | **Tables structurees** | Affichage table extraite par Docling (TableFormer) | A faire |
-| 4.2 | **Recherche dans le PDF** | `<SearchBar>` + highlight via `customTextRenderer` react-pdf (V0 : pas de compteur ni nav prev/next) | Fait (2026-05-05) |
+| 4.1 | **Tables structurees** | Extraction HTML Docling (`export_to_html`), composant `<Tables>` frontend, 3e onglet sidebar (Sommaire/Galerie/Tables). | Fait (2026-05-20) |
+| 4.2 | **Recherche dans le PDF** | V0 (2026-05-05) : highlight `customTextRenderer`. **V1** (2026-05-19) : compteur N/M, nav prev/next, Cmd+F, match actif orange. | Fait (2026-05-19) |
 | 4.3 | **Export markdown** | `result.md` ecrit a /process + endpoint `GET /doc/{id}/markdown` avec lazy regen pour les docs legacy. Bouton `.md` cote frontend. | Fait (2026-05-05) |
 | 4.4 | **Mode sombre** | Toggle theme clair/sombre | Fait (dans Reader Interactive Book) |
 | 4.5 | **Performance** | Virtualisation pages, code-splitting bundle JS (TD-008) | A faire |

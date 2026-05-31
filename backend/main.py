@@ -118,6 +118,8 @@ def run_pipeline_bg(doc_id: str, file_path: Path, ddir: Path, is_pdf: bool, orig
             active_tasks.pop(doc_id, None)
 
 MAX_UPLOAD_BYTES = 100 * 1024 * 1024  # 100 Mo
+DOC_ID_RE = re.compile(r"^[a-f0-9]{16}$")
+FIG_ID_RE = re.compile(r"^f_\d+$")
 
 
 def _needs_rasterize(pdf_path: Path) -> bool:
@@ -280,6 +282,11 @@ def _doc_dir(doc_id: str) -> Path:
     return p
 
 
+def _validate_fig_id(fig_id: str) -> None:
+    if not FIG_ID_RE.fullmatch(fig_id):
+        raise HTTPException(400, "Identifiant figure invalide")
+
+
 def _hash_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()[:16]
 
@@ -421,6 +428,52 @@ def get_library() -> JSONResponse:
     return JSONResponse({
         "documents": documents,
         "processing": list(processing.values()),
+        "failed": failed,
+        "total": len(documents),
+    })
+
+
+@app.get("/library")
+def get_library() -> JSONResponse:
+    """Catalogue local construit depuis le cache disque + traitements en cours."""
+    with tasks_lock:
+        processing = [
+            {
+                "doc_id": doc_id,
+                "status": "processing",
+                "progress": task.get("progress", 0),
+                "message": task.get("message", ""),
+            }
+            for doc_id, task in active_tasks.items()
+        ]
+
+    documents: list[dict[str, Any]] = []
+    failed: list[dict[str, Any]] = []
+
+    for item in CACHE_DIR.iterdir():
+        if not item.is_dir() or not DOC_ID_RE.fullmatch(item.name):
+            continue
+        result_path = item / "result.json"
+        error_path = item / "error.json"
+        if result_path.exists():
+            try:
+                with open(result_path, encoding="utf-8") as f:
+                    result = json.load(f)
+                documents.append(_library_item_from_result(item.name, item, result))
+            except (OSError, json.JSONDecodeError) as e:
+                failed.append({"doc_id": item.name, "status": "failed", "error": f"Cache illisible: {e}"})
+        elif error_path.exists():
+            try:
+                with open(error_path, encoding="utf-8") as f:
+                    error = json.load(f).get("error", "Erreur d'extraction inconnue")
+            except (OSError, json.JSONDecodeError):
+                error = "Erreur d'extraction inconnue"
+            failed.append({"doc_id": item.name, "status": "failed", "error": error})
+
+    documents.sort(key=lambda d: d.get("modified_at") or 0, reverse=True)
+    return JSONResponse({
+        "documents": documents,
+        "processing": processing,
         "failed": failed,
         "total": len(documents),
     })
@@ -681,6 +734,7 @@ def get_fiche(doc_id: str, format: str = "html"):
 
 @app.get("/doc/{doc_id}/figure/{fig_id}")
 def get_figure(doc_id: str, fig_id: str) -> FileResponse:
+    _validate_fig_id(fig_id)
     p = _doc_dir(doc_id) / "figures" / f"{fig_id}.png"
     if not p.exists():
         raise HTTPException(404, "Figure inconnue")

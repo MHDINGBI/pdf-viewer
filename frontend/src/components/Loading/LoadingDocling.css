@@ -20,6 +20,22 @@
   letter-spacing: -0.01em;
 }
 
+.loading-progress {
+  height: 6px;
+  width: 100%;
+  background: var(--border, #2a2e37);
+  border-radius: 999px;
+  overflow: hidden;
+  margin: 0.25rem 0 0.75rem 0;
+}
+
+.loading-progress-bar {
+  height: 100%;
+  background: var(--accent, #5b8cff);
+  border-radius: 999px;
+  transition: width 0.4s ease;
+}
+
 .loading-elapsed {
   color: var(--text-secondary);
   font-size: 0.85rem;

@@ -7,6 +7,8 @@ interface Props {
   docId: string;
   figures: Figure[];
   onSelect: (index: number) => void;
+  /** Déclenche le légendage IA (Florence-2) de toutes les figures. */
+  onCaption?: () => Promise<void> | void;
 }
 
 export function Gallery({ docId, figures, onSelect }: Props) {

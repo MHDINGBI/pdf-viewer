@@ -965,6 +965,7 @@ def _extraire_sections_doc(doc, page_offset: int, id_offset: int) -> list[dict[s
             "bbox": bbox,
             "children": [],
         })
+    return sections
 
     return sections
 

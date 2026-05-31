@@ -33,6 +33,22 @@
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6), 0 0 1px rgba(99, 102, 241, 0.3);
 }
 
+.viewer-page-placeholder {
+  box-shadow: none;
+  background:
+    linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent),
+    rgba(255, 255, 255, 0.08);
+  background-size: 220px 100%, 100% 100%;
+  background-position: -220px 0, 0 0;
+  animation: viewer-placeholder 1.2s ease-in-out infinite;
+}
+
+@keyframes viewer-placeholder {
+  to {
+    background-position: calc(100% + 220px) 0, 0 0;
+  }
+}
+
 .viewer-page-label {
   position: absolute;
   top: 8px;
@@ -83,6 +99,10 @@
   color: inherit;
   padding: 0;
   border-radius: 1px;
+}
+
+.react-pdf__Page__textContent mark.search-hit-active {
+  background: rgba(255, 140, 0, 0.8);
 }
 
 .viewer-msg {
