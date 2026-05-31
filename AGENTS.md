@@ -26,8 +26,9 @@ Ce projet utilise un wiki markdown dans `memory/`.
 1. `memory/VISION.md` — philosophie et limites du projet (2 min) ← **ancrage obligatoire**
 2. `memory/INDEX.md` — catalogue de toutes les pages
 3. `memory/LOG.md` — 10 dernières entrées (ce qui a changé)
-4. `memory/fixes-registry.md` — comportements critiques à ne JAMAIS régresser
-5. `memory/PRD.md` — si tu travailles sur une nouvelle feature (priorités, hors-scope)
+4. `memory/HANDOFF.md` — **LIRE EN PREMIER pour reprendre le travail en cours** — résumé session, TDs ouverts, tâches restantes classées, pièges connus
+5. `memory/fixes-registry.md` — comportements critiques à ne JAMAIS régresser
+6. `memory/PRD.md` — si tu travailles sur une nouvelle feature (priorités, hors-scope)
 
 **Avant de modifier `backend/main.py` ou `backend/pipeline.py` :**
 Lire `memory/fixes-registry.md` entièrement. Grep le snippet "Code clé" de chaque FIX
@@ -35,6 +36,55 @@ avant de toucher la fonction concernée. Snippet absent → STOP, alerter l'util
 
 **Après tout changement de code :**
 Suivre le PROTOCOLE ÉCRITURE en bas de ce fichier.
+
+---
+
+## 🔥 TRAVAIL EN COURS — Refactoring code quality (2026-05-31)
+
+> **Déclencheur :** Si l'utilisateur dit "on continue nos fix", "continue le refactoring",
+> "continue les hooks", ou similaire → reprendre ici.
+> Détail complet dans `memory/HANDOFF.md`.
+
+### Où on en est
+- **MarkdownReader.tsx** : 3 603 → 2 948 lignes. 50 → 28 useState.
+- **7 hooks extraits et validés** (`npm run build` 0 erreur) :
+  `useAppearance`, `useTts`, `useImageLightbox`, `useSearch`,
+  `usePdfPageSync`, `useFocusMode`, + utilitaire `buildExportHtml.ts`
+- **Fichiers hook App.tsx écrits mais PAS ENCORE branchés** :
+  `frontend/src/hooks/useAppTheme.ts`, `frontend/src/hooks/useSidebar.ts`
+
+### Ce qu'il reste à faire (dans l'ordre)
+
+1. **Phase 8 : `useContentLoading`** (12 state — auto-contenu)
+   → `frontend/src/components/Reader/hooks/useContentLoading.ts`
+   → Extraire le useEffect principal de chargement markdown + HTML chunked
+   → Hook déjà analysé, prêt à coder
+
+2. **Débloquer Phase 5 (useAnnotations)** en extrayant d'abord les helpers partagés :
+   - Types : `Highlight` (ligne 1010)
+   - Helpers : `findSectionInfo`, `findPageNo`, `shortHash`, `normForKey`,
+     `collectTextNodes`, `removeAllHighlights`, `restoreHighlight`
+   - → Nouveau fichier `Reader/utils/sectionizeHelpers.ts`
+   - → PUIS extraire `useAnnotations` (9 state)
+
+3. **Brancher les hooks App.tsx** déjà écrits :
+   - `useAppTheme` (thème global + mode sombre)
+   - `useSidebar` (sidebar open/width/tabs)
+   - Puis écrire et brancher : `useLibrary`, `useCompareMode`, `useReaderSync`, `useAppMode`
+
+### Pièges critiques
+- **`edit_file` sur Windows** : échoue à cause de l'encodage. Utiliser des scripts Node.js
+  avec `lines = fs.readFileSync(file).split(/\r?\n/)` + `indexOf()` sur les lignes.
+  Exemple fonctionnel : le script de la Phase 7.
+- **Ordre des hooks** : `usePdfPageSync` et `useFocusMode` utilisent `renderMode`/`sections`
+  → doivent être appelés APRÈS leurs déclarations.
+- **Validation** : `npx tsc --noEmit` puis `npm run build` après chaque phase.
+- **Annulation** : `git checkout -- <fichier>` restaure l'état du dernier commit.
+
+### Commande de validation rapide
+```bash
+cd frontend && npm run build   # doit afficher "✓ built" sans erreurs TS
+```
 
 ---
 

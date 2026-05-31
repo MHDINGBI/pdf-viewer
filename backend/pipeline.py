@@ -1683,6 +1683,22 @@ def convertir_pdf(
                     if not replacements:
                         return html
 
+                    # FIX-078 : candidats dont l'OCR a échoué → formula-not-decoded
+                    # pour que le Reader affiche le badge au lieu d'une image muette.
+                    failed_task_indices = {task_idx for task_idx, _ in tasks
+                                           if task_idx not in replacements}
+                    for task_idx in failed_task_indices:
+                        m = all_matches[task_idx]
+                        inner = m.group(1)
+                        b64m = _RE_FIG_B64.search(inner)
+                        if b64m:
+                            img_src = b64m.group(0)  # src="data:image/..."
+                            replacements[task_idx] = (
+                                f'<div class="formula-not-decoded">'
+                                f'<img {img_src}/>'
+                                f'</div>'
+                            )
+
                     # Étape 3 : reconstruire le HTML en une seule passe
                     out: list[str] = []
                     prev = 0
@@ -1697,8 +1713,9 @@ def convertir_pdf(
                         prev = m.end()
                     out.append(html[prev:])
 
-                    if n_conv:
-                        print(f"[pipeline] figure->formule pix2tex : {n_conv} converties")
+                    n_failed = len(failed_task_indices)
+                    if n_conv or n_failed:
+                        print(f"[pipeline] figure->formule : {n_conv - n_failed} converties, {n_failed} non décodées")
                     return "".join(out)
 
                 def _clean_html_spaces(html: str) -> str:
@@ -1794,8 +1811,12 @@ def convertir_pdf(
                     # Traite uniquement les <p> courts (typiques d'une ligne de sommaire)
                     def _maybe_strip(m: "_re.Match[str]") -> str:
                         inner = m.group(1)
-                        # S'il y a au moins 3 points consécutifs → c'est une ligne de TOC
-                        if _re.search(r'\.{3,}|(?:[\s\.]{2,}\d+\s*$)', inner):
+                        # FIX-078 : les points de conduite apparaissent EN FIN de ligne, avant
+                        # le numéro de page. Un "..." au milieu du texte (ellipse académique comme
+                        # "(imperfections, ...)") ne doit PAS être détecté comme un dot-leader.
+                        # Pattern corrigé : les points doivent être SUIVIS d'un numéro de page (ou
+                        # de rien) EN FIN DE CHAÎNE — pas simplement n'importe où dans le texte.
+                        if _re.search(r'\.{3,}\s*\d*\s*$|(?:[\s\.]{2,}\d+\s*$)', inner):
                             return _strip_leaders(m)
                         return m.group(0)
 
@@ -1803,7 +1824,7 @@ def convertir_pdf(
                     def _maybe_strip_td(m: "_re.Match[str]") -> str:
                         attrs = m.group(1)
                         inner = m.group(2)
-                        if _re.search(r'\.{3,}|(?:[\s\.]{2,}\d+\s*$)', inner):
+                        if _re.search(r'\.{3,}\s*\d*\s*$|(?:[\s\.]{2,}\d+\s*$)', inner):
                             cleaned = _re.sub(r'[\s.·•\u00B7\u2022]{3,}\s*\d*\s*(?=\||$|\n)|[\s.·•\u00B7\u2022]{5,}\s*\d*\s*', '', inner).rstrip()
                             return f'<td{attrs}>{cleaned}</td>'
                         return m.group(0)

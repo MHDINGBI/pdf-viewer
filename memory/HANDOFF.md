@@ -1,135 +1,120 @@
-# HANDOFF — Passage de relai inter-agents
+# HANDOFF — Session 2026-05-31
 
-> **Ce fichier est la première lecture pour tout agent reprenant ce projet.**  
-> Il résume ce qui a été fait, ce qui reste à faire, et dans quel ordre attaquer.  
-> Source de vérité détaillée : `memory/fixes-registry.md` + `memory/technical-debt.md` + `memory/PRD.md`
-
-Dernière mise à jour : **2026-05-25** (session Antigravity)
+> **Lire en premier pour reprendre le travail.**
+> Résumé de la session, TDs ouverts, tâches restantes, pièges connus.
 
 ---
 
-## 1. Ce qui a été livré cette session (FIX-033 → FIX-068)
+## Résumé de la session
 
-| FIX | Résumé | Fichiers touchés |
-|-----|--------|-----------------|
-| FIX-033 | Pages A4 encadrées dans le Reader avec liseré bureau et marges documentaires | `MarkdownReader.css`, `App.css` |
-| FIX-034 | Limite de 20 Mo sur le HTML brut pour éviter le plantage du Reader + FileResponse | `main.py`, `MarkdownReader.tsx` |
-| FIX-035 | De-embedding des images base64 pour alléger drastiquement le HTML Docling | `pipeline.py`, `main.py` |
-| FIX-036 | Traitement transparent des layout tables Docling pour éviter le style orange/scrollbar | `MarkdownReader.tsx` |
-| FIX-037 | Debounce de 150 ms sur le scroll du PDF viewer pour éviter les saccades en Compare | `Viewer.tsx` |
-| FIX-044 | Conversion des images de formules PICTURE via pix2tex en KaTeX backend | `pipeline.py` |
-| FIX-045 | Définition des limites de chapitres par l'outline backend dans le Focus Mode | `MarkdownReader.tsx` |
-| FIX-046 | Détection structurelle bilingue de la Table des Matières (TOC) | `pipeline.py`, `MarkdownReader.tsx` |
-| FIX-047 | Parallélisation du pipeline (Docling, pix2tex ThreadPool, écritures HTML parallèles) | `pipeline.py` |
-| FIX-048 | Protection thread-safe `_PDFIUM_LOCK` sur l'accès concurrent au document pypdfium2 | `pipeline.py` |
-| FIX-049 | Tri par page réelle dans `_toc_vers_outline` pour conserver l'ordre logique | `pipeline.py` |
-| FIX-050 | Suppression automatique des préfixes applicatifs comme "Microsoft Word - " | `pipeline.py`, `App.tsx` |
-| FIX-051 | Exclusion des pages de Table des Matières (TOC) lors du scan outline | `pipeline.py` |
-| FIX-052 | Surlignage de la recherche synchronisé entre la sidebar globale et le Reader | `App.tsx`, `MarkdownReader.tsx` |
-| FIX-053 | Tâche asynchrone et route d'API `/cache/cleanup` pour le nettoyage du cache | `main.py` |
-| FIX-054 | Extraction de secours (Fallback Chain: Docling -> MarkItDown -> pypdfium2) | `pipeline.py` |
-| FIX-055 | Alignement vertical `<br>` des cellules de tableau avec tokens courts séparés par espaces | `MarkdownReader.tsx` |
-| FIX-056 | Fusion en ligne des paragraphes se terminant par un deux-points (ex. Point 2.1.1) | `MarkdownReader.tsx` |
-| FIX-057 | Correction des équations KaTeX display (doubles bordures et glissements au scroll) | `MarkdownReader.css` |
-| FIX-058 | Compacité de la barre d'outils Reader, barre de chemin et bandeaux focus | `MarkdownReader.css` |
-| FIX-059 | Pliage/dépliage interactif au clic sur les éléments du sommaire (Outline) | `Outline.tsx` |
-| FIX-060 | Cache global de l'instance `DocumentConverter` pour éliminer la lenteur de rechargement | `pipeline.py` |
-| FIX-061 | Désactivation de la vérification de mise à jour Albumentations en cas de réseau limité | `pipeline.py` |
-| FIX-062 | Encodage UTF-8 et sanitation CP1252 sur console Windows pour empêcher les exceptions | `pipeline.py`, `main.py` |
-| FIX-063 | Messages d'estimations réalistes dans l'overlay de chargement rouge | `LoadingDocling.tsx` |
-| FIX-064 | Allocation de threads CPU adaptative (jusqu'à 12 threads) sur worker CPU unique | `pipeline.py` |
-| FIX-065 | Skip table-wrap et promotion thead/th pour les layout tables | `MarkdownReader.tsx` |
-| FIX-066 | Extraction des figures de cellules secondaires sur toutes les pages de layout | `MarkdownReader.tsx` |
-| FIX-067 | Lightbox Premium interactive intégrée au Reader | `MarkdownReader.tsx`, `FigureOverlay.tsx` |
-| FIX-068 | Suppression et nettoyage des warnings de formatage KaTeX | `MarkdownReader.tsx` |
+**Objectif :** Refactoring code quality — extraire des hooks personnalisés depuis `MarkdownReader.tsx` (3 603 lignes, 50 useState) et `App.tsx` (993 lignes, 25 useState), sans changer aucun comportement (76 FIX invariants préservés).
 
-> Détail complet de chaque FIX dans `memory/fixes-registry.md` sections FIX-033 à FIX-068.
+**Stratégie :** Extraction incrémentale bottom-up, un hook à la fois, validation `tsc -b && vite build` après chaque phase.
 
 ---
 
-## 2. État actuel des TDs
+## Ce qui est FAIT (Phases 0-7) ✅
 
-| ID | Statut | Description courte |
-|----|--------|-------------------|
-| TD-006 | ✅ Résolu | 16 tests pytest ajoutés dans `test_pipeline_unit.py` couvrant les fonctions du pipeline |
-| TD-007 | ✅ Résolu (FIX-030) | Sur-détection sections petits docs |
-| TD-008 | ✅ Résolu (FIX-029) | Virtualisation pages react-pdf |
-| TD-009 | ✅ Résolu | `_log_memory()` branché pour le profiling mémoire RSS |
-| TD-010 | ✅ Résolu | Mini-TOC flottante unifiée avec les données du sommaire backend |
-| TD-011 | ✅ Résolu (FIX-028) | Tables dans Reader |
-| TD-012 | ✅ Résolu | pix2tex installé et fonctionnel en local avec fallback KaTeX |
-| TD-013 | ✅ Résolu | Détection de cache obsolète via versioning de pipeline (`PIPELINE_VERSION`) |
+| Phase | Extraction | Fichier créé | État |
+|-------|-----------|-------------|------|
+| 0 | `buildExportHtml.ts` | `Reader/buildExportHtml.ts` | ✅ Build OK |
+| 1 | `useAppearance` (8 state) | `Reader/hooks/useAppearance.ts` | ✅ Build OK |
+| 2 | `useTts` (4 state) | `Reader/hooks/useTts.ts` | ✅ Build OK |
+| 3 | `useImageLightbox` (2 state) | `Reader/hooks/useImageLightbox.ts` | ✅ Build OK |
+| 4 | `useSearch` (4 state) | `Reader/hooks/useSearch.ts` | ✅ Build OK |
+| 6 | `usePdfPageSync` (8 state) | `Reader/hooks/usePdfPageSync.ts` | ✅ Build OK |
+| 7 | `useFocusMode` (3 state) | `Reader/hooks/useFocusMode.ts` | ✅ Build OK |
 
----
+**Résultat :**
+- `MarkdownReader.tsx` : 3 603 → 2 948 lignes (-655)
+- `useState` count : 50 → 28 (-22)
+- `npm run build` : ✅ 0 erreur
 
-## 3. Tâches restantes — classées par priorité
-
-### 🟢 Améliorations futures
-
-- **Intégration continue & Déploiement** : Packaging de l'application (ex. Docker ou exécutable autonome) pour des déploiements facilités.
-- **Recherche Ctrl+F avancée** : Améliorer la recherche par pertinence sémantique dans le Reader HTML.
-
----
-
-## 4. Invariants critiques à ne jamais casser
-
-> **Lire `memory/fixes-registry.md` entièrement avant tout changement.**
-
-Les plus importants de cette session :
-
-| FIX | Invariant |
-|-----|-----------|
-| FIX-026 | `isProgrammaticScrollRef` : `useRef(false)` dans MarkdownReader. Ne jamais appeler `onPageChange` depuis `scrollToSection` ou `scrollToPage` — boucle infinie sinon |
-| FIX-028 | Dans TD-011 PASS A : seuil `textContent < 20` chars. Ne pas remonter — certaines vraies tables ont des cellules très courtes |
-| FIX-029 | `viewer-stage` doit avoir `height: totalHeight` (px fixe). `.viewer-page` doit être `position: absolute`. Ne jamais remettre `margin` sur `.viewer-page` (marge déjà intégrée dans `slotHeights`) |
-| FIX-030 | Seuil `n_total_pages <= 3` pour le filtre. Ne pas l'augmenter au-delà de 3 |
-| FIX-032 | `PAGE_FULL_WIDTH = 1240` dans sectionizeHtml. Seuil 85 %. Ne jamais forcer `max-width` sur les images larges (> 85 %) |
-
----
-
-## 5. Architecture en un paragraphe (rappel)
-
-`POST /process` → `pipeline.py::convertir_pdf()` → fast path pypdfium2 (~1s) ou Docling+RapidOCR (~25-80s) → `cache/{sha256[:16]}/result.json + result.html`. Frontend : `App.tsx` gère 3 modes (PDF via `Viewer.tsx`, Reader via `MarkdownReader.tsx`, Compare côte-à-côte). `sectionizeHtml()` dans MarkdownReader transforme le HTML Docling en sections navigables avec post-passes de nettoyage (FIX-007, FIX-012, FIX-014, FIX-015, FIX-021, FIX-022, FIX-025, FIX-028, FIX-032).
-
----
-
-## 6. Commandes de démarrage
-
-```bash
-# Backend (terminal 1)
-cd backend && .venv\Scripts\activate
-uvicorn main:app --reload --reload-exclude .venv
-
-# Frontend (terminal 2)
-cd frontend && npm run dev
-# → http://localhost:5173
+**Fichiers hook créés (7) :**
+```
+frontend/src/components/Reader/hooks/
+├── useAppearance.ts        (50 lignes)
+├── useTts.ts               (88 lignes)
+├── useImageLightbox.ts     (65 lignes)
+├── useSearch.ts            (95 lignes)
+├── usePdfPageSync.ts       (120 lignes)
+├── useFocusMode.ts         (140 lignes)
+└── buildExportHtml.ts      (430 lignes, au même niveau)
 ```
 
 ---
 
-## 7. Fichiers à lire en priorité selon la zone de travail
+## Ce qui RESTE À FAIRE
 
-| Zone | Fichiers mémoire à lire |
-|------|------------------------|
-| Backend `pipeline.py` | `backend-pipeline.md`, `fixes-registry.md` (FIX-001 à FIX-016, FIX-025, FIX-030/031) |
-| Backend `main.py` | `backend-api.md`, `cache-schema.md` |
-| Frontend Reader | `frontend-reader.md`, `fixes-registry.md` (FIX-005 à FIX-008, FIX-021, FIX-022, FIX-025/028/032) |
-| Frontend Viewer | `fixes-registry.md` (FIX-029) |
-| Frontend App | `frontend-app.md`, `fixes-registry.md` (FIX-009, FIX-010, FIX-017, FIX-018, FIX-019, FIX-020, FIX-026/027) |
-| Nouveaux FIX | Lire `fixes-registry.md` entier → incrémenter depuis FIX-032 |
+### Phase 5 : `useAnnotations` (BLOQUÉE — dépendances circulaires)
+**Problème :** Le hook a besoin des types `Highlight`, des helpers `findSectionInfo`, `findPageNo`, `shortHash`, `normForKey`, `collectTextNodes`, `removeAllHighlights`, `restoreHighlight` — tous définis dans `MarkdownReader.tsx`.
+**Solution :** Extraire ces types et helpers dans un module partagé (`shared/animationUtils.ts` ou `Reader/utils/sectionizeHelpers.ts`), PUIS extraire le hook.
+**États concernés :** 9 (highlights, notes, hlMode, hlColor, activeNoteKey, showNotePanel, showNotesList, showFicheMenu, noteText)
+**Complexité :** Élevée — FIX-072/073/074 denses, localStorage + server sync, DOM manipulation
+
+### Phase 8 : `useContentLoading` (auto-contenue)
+**États concernés :** 12 (md, htmlContent, rawHtmlForDownload, sections, words, stats, htmlAvailable, htmlTooLarge, renderMode, error, paperMeta, readingMinutes)
+**Complexité :** Moyenne — chunked HTML loading avec AbortController, tous les autres hooks en dépendent
+
+### Phases 9-14 : App.tsx hooks (6 hooks)
+**Fichiers hook créés mais pas encore branchés :**
+- `frontend/src/hooks/useAppTheme.ts` — écrit, **à brancher**
+- `frontend/src/hooks/useSidebar.ts` — écrit, **à brancher**
+- `useLibrary`, `useCompareMode`, `useReaderSync`, `useAppMode` — **à écrire**
+
+**Problème rencontré :** L'outil `edit_file` échoue sur Windows (encodage CRLF, caractères Unicode dans les commentaires). Les scripts Node.js de transformation fonctionnent pour MarkdownReader mais échouent sur App.tsx (types union multi-lignes, fonctions avec closures complexes).
 
 ---
 
-## 8. Points d'attention spécifiques (pièges connus)
+## Pièges connus
 
-1. **`effectiveViewMode` vs `viewMode`** (FIX-010) : dans `App.tsx`, `handleSelect` et `handlePageChange` doivent toujours utiliser `viewMode`, jamais `effectiveViewMode`. L'`effectiveViewMode` n'est là que pour le rendu des composants.
+1. **`edit_file` sur Windows** : L'outil ne trouve pas les occurrences à cause des différences d'encodage (CRLF vs LF, caractères Unicode dans les commentaires comme `─`). **Solution :** utiliser des scripts Node.js ligne par ligne avec `split(/\r?\n/)` et `indexOf()`.
+2. **Ordre des déclarations** : Les hooks utilisant `renderMode` et `sections` doivent être appelés APRÈS leurs déclarations useState. Vérifier avec `npx tsc -b` après chaque insertion.
+3. **`npm run build` vs `tsc -b`** : `npm run build` fait `tsc -b && vite build`. Si `findstr` ne trouve pas "error TS", vérifier le build complet sans filtre.
+4. **`git checkout -- file`** pour annuler** : Restaure le fichier à l'état du dernier commit. Ne pas oublier de réappliquer les phases précédentes si on checkout après plusieurs extractions.
+5. **Ne jamais modifier les FIX invariants** : Tous les comportements listés dans `fixes-registry.md` doivent rester intacts. Vérifier le code clé de chaque FIX touché avant modification.
 
-2. **`forwardRef` sur MarkdownReader** (FIX-008) : `MarkdownReader` est un `forwardRef<ReaderHandle>`. Ne jamais le transformer en composant ordinaire — `viewerRef` et `readerRef` en dépendent.
+---
 
-3. **Viewer CSS `position:absolute`** (FIX-029) : le `.viewer-page` est maintenant `position:absolute`. Si on ajoute un style, vérifier qu'il ne conflicte pas avec `left: 50%; transform: translateX(-50%)`.
+## Comment reprendre
 
-4. **`pdf_title` peut être vide** (FIX-031) : `src.get_metadata_value("Title")` retourne `""` si pas de métadonnée — le fallback `filename` est obligatoire partout où `pdf_title` est utilisé.
+### Option A : Terminer MarkdownReader d'abord
+1. Extraire `useContentLoading` (Phase 8) — auto-contenu, ~12 états
+2. Débloquer `useAnnotations` (Phase 5) — extraire les helpers partagés d'abord
 
-5. **Seuil image-table** (FIX-028) : la condition `textContent.trim().length <= 20` doit précéder le test `img[src^='data:image/']`. Ne pas inverser l'ordre.
+### Option B : Brancher les hooks App.tsx existants
+1. Utiliser un script Node.js ligne par ligne (comme `apply-phase7.js`) pour brancher `useAppTheme` et `useSidebar`
+2. Écrire et brancher `useLibrary`, `useCompareMode`, `useReaderSync`, `useAppMode`
 
-6. **`RENDER_BUFFER = 5`** (FIX-029) : réduire cette valeur rend le scroll de navigation brutal (pages blanches visibles). 5 est un minimum pour un scrolling fluide.
+### Option C : Consolider et livrer
+1. Mettre à jour `memory/LOG.md` et `memory/fixes-registry.md` avec l'état actuel
+2. Commiter les 7 hooks extraits + `buildExportHtml.ts`
+3. Continuer dans une prochaine session
+
+---
+
+## Fichiers modifiés cette session
+
+| Fichier | Changement |
+|---------|-----------|
+| `frontend/src/components/Reader/MarkdownReader.tsx` | -655 lignes, hooks branchés |
+| `frontend/src/components/Reader/buildExportHtml.ts` | Nouveau — extrait du composant |
+| `frontend/src/components/Reader/hooks/useAppearance.ts` | Nouveau |
+| `frontend/src/components/Reader/hooks/useTts.ts` | Nouveau |
+| `frontend/src/components/Reader/hooks/useImageLightbox.ts` | Nouveau |
+| `frontend/src/components/Reader/hooks/useSearch.ts` | Nouveau |
+| `frontend/src/components/Reader/hooks/usePdfPageSync.ts` | Nouveau |
+| `frontend/src/components/Reader/hooks/useFocusMode.ts` | Nouveau |
+| `frontend/src/hooks/useAppTheme.ts` | Nouveau — PAS ENCORE BRANCHÉ |
+| `frontend/src/hooks/useSidebar.ts` | Nouveau — PAS ENCORE BRANCHÉ |
+| `memory/LOG.md` | Entrée ajoutée (2026-05-31) |
+| `memory/HANDOFF.md` | Ce fichier |
+
+---
+
+## Validation rapide au retour
+
+```bash
+cd frontend
+npm run build    # doit afficher "✓ built in Xms" sans erreur
+```
